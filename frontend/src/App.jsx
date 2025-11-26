@@ -2,7 +2,6 @@ import './App.css'
 import Meetings from './components/Meetings'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import MeetingOrchestrator from './pages/MeetingOrchestrator'
-import ParticipantList from './pages/ParticipantList'
 import SnackbarProvider from './components/SnackbarProvider'
 import Login from './pages/Login'
 import Recordings from './pages/Recordings'
@@ -34,7 +33,6 @@ function App() {
                     </Route>
                   </Route>
                 </Route>
-                <Route path='/display' element={<ParticipantList />} />
                 <Route path='/login' element={<Login />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>

@@ -1,12 +1,16 @@
-# React + Vite
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-Currently, two official plugins are available:
+# ClearPod
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+ClearPod is a video-conferencing / podcast-style application that records each participant’s video locally in the browser — then uploads chunks to a backend which stitches them into a high-quality, synchronized final video. This ensures that even if network quality fluctuates during the call, the recorded output remains high-quality (since it was captured locally, not just relying on streamed video).
 
-## Expanding the ESLint configuration
+🔗 **Live App:** [ClearPod on Render](https://clearpod-frontend.onrender.com)  
+> ⚠️ Note: Since the app is hosted on Render free tier, the server may take up to **1 minute to wake up**
+---
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 🛠️ Tech Stack  
+- **Frontend:** React, Material-UI (MUI), Socket.IO Client, IndexDB  
+- **Backend:** Node.js, Express, Socket.IO  
+- **Database:** MongoDB  
+
+---

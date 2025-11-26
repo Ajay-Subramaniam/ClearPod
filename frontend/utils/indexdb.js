@@ -1,4 +1,3 @@
-//todo chaneg the connection type to 4g
 import API from '../apiConfig';
 const TIME_SLICE = import.meta.env.VITE_RECORD_TIME_SLICE
 const expoDelay = TIME_SLICE
@@ -86,7 +85,7 @@ function getNextRecord(currentUserId) {
           cursor.continue();
         }
       } else {
-        resolve(null); // No record found
+        resolve(null);
       }
     };
 
@@ -113,34 +112,6 @@ function deleteRecord(id) {
 // Upload record to backend
 async function uploadRecordToAPI(record) {
   console.log('⚠ inside uploadRecordToAPI')
-
-  // const formData = new FormData();
-  // formData.append('meetingId', record.meetingId);
-  // formData.append('userId', record.userId);
-  // formData.append('attempt', record.attempt);
-  // if(record.chunk){
-  //   console.log('inside indexdb type of record.chunk',typeof record.chunk)
-  //   formData.append('chunk', record.chunk, `${record.id}.webm`);
-  // }
-  // else{
-  //   formData.append('chunk', record.chunk);
-  // }
-
-  // const response = await fetch(API.UPLOAD_CHUNKS, {
-  //   method: 'POST',
-  //   body: formData,
-  //   credentials: 'include'
-  // });
-
-  // if (!response.ok) {
-  //   throw new Error(`Upload failed record:${record}`);
-  // }
-
-  // let closeSignal = false
-
-  // if(!record.chunk){
-  //   closeSignal = true
-  // }
 
   const meetingId = record.meetingId
   const userId = record.userId
@@ -191,32 +162,21 @@ async function processRecords(setProgress=null,setError=null) {
         await uploadRecordToAPI(record);
         await deleteRecord(record.id);
 
-        //for the case of data sync
         if(!networkCheck){
           uploaded++
-          // postMessage({
-          //   type: 'sync-progress',
-          //   percent: Math.round((uploaded / totalChunksNeedToBeUploaded) * 100),
-          // });
           setProgress(Math.round((uploaded / totalChunksNeedToBeUploaded) * 100))
         }
       }
       else{
         //no records found
         console.warn('no records found breakign the process records loop')
-        // isProcessing = false
         if(setProgress){
           setProgress(100)
         }
         break
       }
     } catch (err) {
-      console.error('Worker upload error:', err);
-      // postMessage({
-      //   type: 'sync-error',
-      //   error: err.name + " " + err.message
-      // })
-      // isProcessing = false
+      console.error('Upload error:', err);
       if(setError){
         setError(err.name + " " + err.message)
       }
@@ -226,36 +186,30 @@ async function processRecords(setProgress=null,setError=null) {
   }
 }
 
-onmessage = async (e) => {
+// onmessage = async (e) => {
   
-  if(e.data?.type === 'save-to-indexdb-upload-to-backend' || e.data?.type === 'sync'){
-    currentUserId = e.data.userId;
-    console.error('invoking openDB() @ indexdb.js',e)
-    await openDB();
-    if (e.data.type === 'save-to-indexdb-upload-to-backend') {
-      await saveRecording( e.data.meetingId, e.data.userId, e.data.attempt, e.data.chunk )
-      networkCheck = true
-    }
-    // if (e.data.type === 'parallelUpload') {
-    //   if(isProcessing) return
-    //   console.warn('parallelUpload is triggered')
-    //   networkCheck = true
-    // }
-    if (e.data.type === 'sync') {
-      console.warn('sync is triggered')
-      totalChunksNeedToBeUploaded = await countRecordsForUser(currentUserId)
-      networkCheck = false
-    }
-    if(isProcessing) return
-    isProcessing = true
-    await processRecords();
-    isProcessing = false
-  }
-};
+//   if(e.data?.type === 'save-to-indexdb-upload-to-backend' || e.data?.type === 'sync'){
+//     currentUserId = e.data.userId;
+//     console.error('invoking openDB() @ indexdb.js',e)
+//     await openDB();
+//     if (e.data.type === 'save-to-indexdb-upload-to-backend') {
+//       await saveRecording( e.data.meetingId, e.data.userId, e.data.attempt, e.data.chunk )
+//       networkCheck = true
+//     }
+//     if (e.data.type === 'sync') {
+//       console.warn('sync is triggered')
+//       totalChunksNeedToBeUploaded = await countRecordsForUser(currentUserId)
+//       networkCheck = false
+//     }
+//     if(isProcessing) return
+//     isProcessing = true
+//     await processRecords();
+//     isProcessing = false
+//   }
+// };
 
 export async function saveFilesAndUploadToBackend(meetingId, userId, attempt, chunk){
   currentUserId = userId
-  // console.error('invoking openDB() @ indexdb.js',e)
     await openDB();
     await saveRecording( meetingId, userId, attempt, chunk )
     networkCheck = true
@@ -267,20 +221,16 @@ export async function saveFilesAndUploadToBackend(meetingId, userId, attempt, ch
 
 export async function uploadToBackend(userId,setProgress,setError){
   currentUserId = userId;
-    // console.error('invoking openDB() @ indexdb.js',e)
     await openDB();
     console.warn('sync is triggered')
     totalChunksNeedToBeUploaded = await countRecordsForUser(currentUserId)
     networkCheck = false
-    // if(isProcessing) return
-    // isProcessing = true
     await processRecords(setProgress,setError);
-    // isProcessing = false
 }
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
+// function sleep(ms) {
+//   return new Promise(resolve => setTimeout(resolve, ms));
+// }
 
 export function countRecordsForUser(userId) {
   console.log('⚠ inside countRecordsForUser')

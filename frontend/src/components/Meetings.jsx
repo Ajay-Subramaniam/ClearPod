@@ -1,13 +1,9 @@
 import React, { useEffect, useState, useRef, useContext } from 'react'
 import Peer from 'peerjs'
-import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
 import Box from '@mui/material/Box';
-import CardMedia from '@mui/material/CardMedia';
 import Typography from '@mui/material/Typography';
 import { useParams } from "react-router";
-import API from '../../apiConfig';
 import { disconnectSocket, connectSocket } from '../../utils/socket';
 import MicIcon from '@mui/icons-material/Mic';
 import MicOffIcon from '@mui/icons-material/MicOff';
@@ -24,16 +20,16 @@ import Divider from '@mui/material/Divider';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { saveRecording, openDB } from '../../utils/indexdb';
 const TIME_SLICE = import.meta.env.VITE_RECORD_TIME_SLICE
+const PEER_TIMEOUT = import.meta.env.VITE_PEER_TIMEOUT
+const RECORD_DURATION = import.meta.env.VITE_RECORD_DURATION
 import { UserContext } from './UserInfoProvider'
 import { saveFilesAndUploadToBackend } from '../../utils/indexdb';
 import { useSnackbar } from './SnackbarProvider';
-
-//TODO:update the peerId incase of partiicpant drop, peer server drop
+import API  from '../../apiConfig';
 
 const Meetings = ({ joinConfig }) => {
   const [disableStartRecord, setDisableStartRecord] = useState(true)
-  const recordedChunksRef = useRef([]);
-  const { micOn, camOn, selectedMic, selectedCam, localStream } = joinConfig
+  const { micOn, camOn,  localStream } = joinConfig
   const [peerId, setPeerId] = useState(null)
   const localVideoElementRef = useRef(null)
   const params = useParams()
@@ -56,11 +52,11 @@ const Meetings = ({ joinConfig }) => {
   const [elapsedTime, setElapsedTime] = useState(0);
   const timerRef = useRef(null);
   const { showMessage } = useSnackbar()
+  let openReceived = false
 
-  let worker;
   useEffect(() => {
     console.error('inside Meeting.jsx')
-    // worker = new Worker(new URL("../../utils/indexdb.js", import.meta.url), { type: 'module' });
+    addAttendedMeeting()
     socketRef.current = connectSocket()
     if (peerInstance.current != null) return
     var peer = new Peer();
@@ -71,30 +67,6 @@ const Meetings = ({ joinConfig }) => {
       console.log('inside on data available ')
       const chunk = e.data
       try {
-
-        // console.log('userInfo,id,name,role',userInfo.id,userInfo.name,userInfo.role)
-        // console.log('mid uid attempt chunk',meetingId, userId, recordAttemptRef.current, chunk)
-
-        // await saveRecording({ meetingId, userId, attempt:recordAttemptRef.current, chunk })
-        // if(mediaRecorderRef.current.state=='inactive'){
-        //   console.log('meeting state inactive popualte negative')
-        //   await saveNullChunkDelimiter()
-        // }
-        // triggerParallelUpload()
-
-        if (chunk && chunk.size > 0) {
-          recordedChunksRef.current.push(chunk);
-        }
-
-        console.warn('triggering the postMessage : save-to-indexdb-upload-to-backend')
-        // worker.postMessage({
-        //   type: 'save-to-indexdb-upload-to-backend',
-        //   meetingId,
-        //   userId,
-        //   attempt:recordAttemptRef.current,
-        //   chunk,
-        //   // addNullChunk : false
-        // });
         await saveFilesAndUploadToBackend(meetingId, userId, recordAttemptRef.current, chunk)
       }
       catch (err) {
@@ -104,56 +76,29 @@ const Meetings = ({ joinConfig }) => {
 
     mediaRecorderRef.current.onstop = async () => {
       console.warn('🎯 onstop triggered — sending null chunk delimiter');
-      // worker.postMessage({
-      //   type: 'save-to-indexdb-upload-to-backend',
-      //   meetingId,
-      //   userId,
-      //   attempt: recordAttemptRef.current,
-      //   chunk: null, 
-      //   // addNullChunk: true
-      // });
+
       await saveFilesAndUploadToBackend(meetingId, userId, recordAttemptRef.current, null)
-      // const superBuffer = new Blob(recordedChunksRef.current, { type: 'video/webm' });
 
-      // // Clear chunks
-      // recordedChunksRef.current = [];
-
-      // // Create a URL
-      // const videoURL = URL.createObjectURL(superBuffer);
-
-      // // Optional: log for testing
-      // console.log('🎬 Combined video URL:', videoURL);
-
-      // // Create a download link
-      // const a = document.createElement('a');
-      // a.style.display = 'none';
-      // a.href = videoURL;
-      // a.download = `recording_${Date.now()}.webm`;
-      // document.body.appendChild(a);
-      // a.click();
-      // URL.revokeObjectURL(videoURL);
     };
 
-    peer.on('close', () => {
-      console.log('inside peer close')
-    })
+
+  const timeout = setTimeout(() => {
+    if (!openReceived) {
+      showMessage("Peer server is down. Please try again later.");
+      end()
+    }
+  }, PEER_TIMEOUT);
+
+    // peer.on('close', () => {
+    //   console.log('inside peer close')
+    // })
 
     peer.on('open', function (peerId) {
+      openReceived = true
       console.warn('inside the peer.on function for')
+      clearInterval(timeout)
       setPeerId(peerId)
       socketRef.current.emit('join-room', userInfo.id, meetingId, peerId, micOn, camOn);
-      // if (!meetingId) {
-      //   console.error("Meeting ID missing, delaying join-room emit...,currMeetingId",meetingId);
-      //   const waitForMeetingId = setInterval(() => {
-      //     if (meetingId) {
-      //       console.log("Meeting ID ready, emitting join-room:", meetingId);
-      //       socketRef.current.emit('join-room', userInfo.id, meetingId, peerId, micOn, camOn);
-      //       clearInterval(waitForMeetingId);
-      //     }
-      //   }, 100);
-      // } else {
-      //   socketRef.current.emit('join-room', userInfo.id, meetingId, peerId, micOn, camOn);
-      // }
       console.log('My peer ID is: ' + peerId);
       socketRef.current.on('removeParticipant', removeParticipant)
       socketRef.current.on('audio', changeAudioState)
@@ -187,14 +132,12 @@ const Meetings = ({ joinConfig }) => {
         console.log('inside receiver remote media id:', remoteStream.id)
         answeredCallsRef.current.add(call.connectionId)
       });
-      call.on('close', () => {
-        console.log('call.close - inside receiving part')
-      })
+      // call.on('close', () => {
+      //   console.log('call.close - inside receiving part')
+      // })
     });
 
     return () => {
-      // console.warn('terminating the worker')
-      // worker.terminate();
       socketRef.current.off('removeParticipant', removeParticipant)
       socketRef.current.off('audio', changeAudioState)
       socketRef.current.off('video', changeVideoState)
@@ -206,15 +149,26 @@ const Meetings = ({ joinConfig }) => {
     }
   }, [])
 
+  async function addAttendedMeeting(){
+    await fetch(API.ADD_ATTENDED_MEETING,{
+      method : 'POST',
+      body : JSON.stringify({meetingId}),
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials:'include'
+    })
+  }
+
   function startTimer() {
     showMessage("Recording started for 30s.")
     setElapsedTime(0);
     timerRef.current = setInterval(() => {
       setElapsedTime(prev => {
-        if (prev + 1 >= 30) {
+        if (prev + 1 >= RECORD_DURATION) {
           clearInterval(timerRef.current);
           stopRecording();
-          return 30;
+          return RECORD_DURATION;
         }
         return prev + 1;
       });
@@ -230,10 +184,10 @@ const Meetings = ({ joinConfig }) => {
     showMessage('Recording Resumed.')
     timerRef.current = setInterval(() => {
       setElapsedTime(prev => {
-        if (prev + 1 >= 30) {
+        if (prev + 1 >= RECORD_DURATION) {
           clearInterval(timerRef.current);
           stopRecording();
-          return 30;
+          return RECORD_DURATION;
         }
         return prev + 1;
       });
@@ -274,25 +228,13 @@ const Meetings = ({ joinConfig }) => {
     socketRef.current.on('fetch-participants', (participants) => {
       console.log('participants', participants)
       setRemotePeers(participants)
-      // console.log('participants', participants)
-      // socketRef.current.emit('AV-status')
-      // socketRef.current.on('AV-status', (trackingState) => {
-      //   console.log('participants inside socket listener', participants)
-      //   console.log('tracking state', trackingState)
-      //   participants.forEach((participant) => {
-      //     console.log('trackingState[participant.peerId]', trackingState[participant.peerId])
-      //     participant.audio = trackingState[participant.peerId].audio
-      //     participant.video = trackingState[participant.peerId].video
-      //   })
-      // })
-      // setRemotePeers(participants)
     })
   }
 
-  async function saveNullChunkDelimiter() {
-    console.log('inside saveNullChunkDelimiter')
-    await saveRecording({ meetingId, userId, attempt: recordAttemptRef.current, chunk: null })
-  }
+  // async function saveNullChunkDelimiter() {
+  //   console.log('inside saveNullChunkDelimiter')
+  //   await saveRecording({ meetingId, userId, attempt: recordAttemptRef.current, chunk: null })
+  // }
 
   function changeAudioState(peerId, audio) {
     setRemotePeers(prev =>
@@ -321,21 +263,6 @@ const Meetings = ({ joinConfig }) => {
       })
     )
   }
-
-  // function triggerParallelUpload(){
-  //   console.error('postmessage -> parallelUpload')
-  //   worker.postMessage({
-  //     type: 'parallelUpload',
-  //     userId: userInfo.id
-  //   });
-  // }
-
-  // function stopParallelUpload(){
-  //   console.error('postmessage -> stopParallelUpload')
-  //   worker.postMessage({
-  //     type: 'stop-parallelUpload',
-  //   });
-  // }
 
   function callPeers() {
     console.log('remote peers in call peers', remotePeers)
@@ -368,9 +295,6 @@ const Meetings = ({ joinConfig }) => {
           })
         )
       });
-      call.on('close', () => {
-        console.log('call.close - inside calling part')
-      })
     })
   }
 
@@ -431,8 +355,6 @@ const Meetings = ({ joinConfig }) => {
     recordAttemptRef.current = attempt
     setIsRecording(true)
     try {
-      // console.error('invoking openDB() @ Meeting.js')
-      // await openDB()
       mediaRecorderRef.current.start(TIME_SLICE)
     }
     catch (err) {

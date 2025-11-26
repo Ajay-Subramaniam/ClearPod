@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Typography, Paper, TextField, Button, Stack } from '@mui/material';
 import PodcastsIcon from '@mui/icons-material/Podcasts';
 import TabsLogin from '../components/TabsLogin';
-import MeetingIdDialog from '../components/MeetingIdDialog';
+import SlidingTextBox from '../components/SlidingTextBox';
 
 const Login = () => {
   return (
@@ -28,9 +28,7 @@ const Login = () => {
         <Typography variant="subtitle1" mb={4}>
           Collaborate live, record clear.
         </Typography>
-
-        
-        <MeetingIdDialog/>
+        <SlidingTextBox/>
       </Box>
 
       <Box

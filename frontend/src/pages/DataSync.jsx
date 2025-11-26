@@ -10,27 +10,9 @@ const DataSyncPage = () => {
   const [error, setError] = useState(null);
   const {userInfo} = useContext(UserContext)
   const [uploadComplete, setUploadComplete] = useState(false)
-  // const workerRef = useRef(null)
   const navigate = useNavigate();
 
   useEffect(() => {
-    // workerRef.current = new Worker(new URL('../../utils/indexdb.js', import.meta.url), { type: 'module' });
-    // console.error('postmessage -> sync')
-    // workerRef.current.postMessage({ type: 'sync', userId:userInfo.id });
-
-    // workerRef.current.onmessage = (e) => {
-    //   const { type, percent, error } = e.data;
-
-    //   if (type === 'sync-progress') {
-    //     setProgress(percent);
-    //   } else if (type === 'sync-error') {
-    //     setError(error || 'Unknown error during sync');
-    //   }
-    // }
-    // return ()=>{
-    //   workerRef.current.terminate();
-    // }
-
     uploadToBackend(userInfo.id,setProgress,setError)
 
   }, [])
@@ -42,7 +24,6 @@ const DataSyncPage = () => {
   }, [progress]);
 
   function initiateUploading(){
-    // workerRef.current.postMessage({ type: 'sync', userId:userInfo.id });
     uploadToBackend(userInfo.id,setProgress,setError)
     setError(null)
   }

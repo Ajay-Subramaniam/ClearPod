@@ -2,13 +2,12 @@ import express from 'express'
 import { meetingModel, userModel, recordingModel } from './mongooseModel.js'
 import zod from 'zod'
 import jwt from 'jsonwebtoken'
-import { updatePeerId, removeParticipant, updateAudio, updateVideo, addAndFetchParticipant, incrementRecordingCount, saveRecordingUrl } from "./dbOperations.js"
+import { incrementRecordingCount, saveRecordingUrl } from "./dbOperations.js"
 import 'dotenv/config'
 import path from 'path';
 import fs from 'fs';
 import { createClient } from "@supabase/supabase-js";
 import mongoose from 'mongoose';
-import { exec } from 'child_process'
 const ObjectId = mongoose.Types.ObjectId;
 
 export const publicRoutes = express.Router()
@@ -19,14 +18,6 @@ const supabase = createClient(
 );
 const BUCKET = process.env.SUPABASE_BUCKET;
 
-publicRoutes.get('/test',async (req,res)=>{
-  // user1
-  const userId = '68c7f99def5bd0ef28ddcb81'
-  const peerId = 'e2b7315e-34c0-4f76-9fd6-478f6dd07810'
-  const meetingId = '68ca58c6fecf38cd467bb2b2'
-  const data = await incrementRecordingCount(meetingId)
-  res.send({msg:data})
-})
 
 const signin = zod.object({
   email: zod.email(),
@@ -111,20 +102,20 @@ protectedRoutes.post('/uploadChunk', express.raw({ type: "video/webm", limit: "1
   const userId = req.query.userId
   const attempt = req.query.attempt
   const id = req.query.id
-
+  const name = req.userData.name
   try{
 
 
     if (!req.body || req.body.length === 0) {
       let startTime,tempTime;
       tempTime = startTime = Date.now()
-      console.log(`⚡ Null chunk received — triggering merge for user :${userId}`);
+      console.log(`⚡ Null chunk received — triggering merge for user :${userId}-${name}`);
 
       // Supabase paths
       const chunksFolderPath = `${meetingId}/${userId}/${attempt}/chunks/`;
       const mergedFolderPath = `${meetingId}/${userId}/${attempt}/merged/`;
 
-      // ✅ Base local temp directories
+      // Base local temp directories
       const baseDir = path.join("temp_merge", meetingId, userId, attempt);
       const chunksDir = path.join(baseDir, "chunks");
       const mergedDir = path.join(baseDir, "merged");
@@ -134,7 +125,7 @@ protectedRoutes.post('/uploadChunk', express.raw({ type: "video/webm", limit: "1
       fs.mkdirSync(chunksDir, { recursive: true });
       fs.mkdirSync(mergedDir, { recursive: true });
 
-      console.log(`file path created in server ${userId}`,(Date.now()-tempTime)/1000)
+      console.log(`file path created in server ${userId}-${name}`,(Date.now()-tempTime)/1000)
       tempTime = Date.now()
 
       // List all chunks from Supabase
@@ -146,16 +137,12 @@ protectedRoutes.post('/uploadChunk', express.raw({ type: "video/webm", limit: "1
       if (!files || files.length === 0)
         return res.status(400).json({ msg: "No chunks found for merging" });
 
-      console.log(`Fetched the list of chunks available ${userId}`,(Date.now()-tempTime)/1000)
+      console.log(`Fetched the list of chunks available ${userId}-${name}`,(Date.now()-tempTime)/1000)
       tempTime = Date.now()
 
-      /* ----------------------------------------------------------
-         1️⃣ Download all chunks to local folder
-      ---------------------------------------------------------- */
+      //  Download all chunks 
       const localFiles = [];
       for (const file of files) {
-        // if (file.name.includes("final_merged.webm")) continue;
-
         const { data, error: downloadError } = await supabase.storage
           .from(BUCKET)
           .download(`${chunksFolderPath}${file.name}`);
@@ -167,12 +154,10 @@ protectedRoutes.post('/uploadChunk', express.raw({ type: "video/webm", limit: "1
         localFiles.push(localPath);
       }
 
-      console.log(`Downloaded all the chunks ${userId}`,(Date.now()-tempTime)/1000)
+      console.log(`Downloaded all the chunks ${userId}-${name}`,(Date.now()-tempTime)/1000)
       tempTime = Date.now()
 
-      /* ----------------------------------------------------------
-         2️⃣ Sort files by chunk index
-      ---------------------------------------------------------- */
+      // Sort files by chunk index
       localFiles.sort((a, b) => {
         const n1 = parseInt(a.match(/chunk_(\d+)/)?.[1] || 0);
         const n2 = parseInt(b.match(/chunk_(\d+)/)?.[1] || 0);
@@ -180,9 +165,7 @@ protectedRoutes.post('/uploadChunk', express.raw({ type: "video/webm", limit: "1
       });
 
 
-      /* ----------------------------------------------------------
-         4️⃣ merge chunks
-      ---------------------------------------------------------- */
+        //  merge chunks
       const outputPath = path.join(mergedDir, "final_merged.webm");
 
        const writeStream = fs.createWriteStream(outputPath);
@@ -194,59 +177,12 @@ protectedRoutes.post('/uploadChunk', express.raw({ type: "video/webm", limit: "1
           
       writeStream.end();
 
-      // writeStream.on("finish", async () => {
-
-      //   console.log('mergerd all the chunks',(Date.now()-tempTime)/1000)
-      // tempTime = Date.now()
-
-
-
-
-      // /* ----------------------------------------------------------
-      //    5️⃣ Upload merged file to Supabase
-      // ---------------------------------------------------------- */
-      // const mergedBuffer = fs.readFileSync(outputPath);
-      // const { error: uploadError } = await supabase.storage
-      //   .from(BUCKET)
-      //   .upload(`${mergedFolderPath}final_merged.webm`, mergedBuffer, {
-      //     contentType: "video/webm",
-      //     upsert: true,
-      //   });
-      // if (uploadError) throw uploadError;
-
-      // console.log('uploaded mergerd file',(Date.now()-tempTime)/1000)
-      // tempTime = Date.now()
-
-      // /* ----------------------------------------------------------
-      //    6️⃣ Get public URL + save to Mongo
-      // ---------------------------------------------------------- */
-      // const { data: publicUrlData } = supabase.storage
-      //   .from(BUCKET)
-      //   .getPublicUrl(`${mergedFolderPath}final_merged.webm`);
-
-      // await saveRecordingUrl(meetingId, userId, publicUrlData.publicUrl);
-
-      // /* ----------------------------------------------------------
-      //    7️⃣ Cleanup local directory
-      // ---------------------------------------------------------- */
-      // fs.rmSync(baseDir, { recursive: true, force: true });
-
-      // console.log("✅ Merge complete →", publicUrlData.publicUrl);
-      // console.log('Total time taken',(Date.now()-startTime)/1000)
-      // return res.json({
-      //   msg: "Merge complete",
-      //   finalURL: publicUrlData.publicUrl,
-      // });
-      // })
-
       writeStream.on("finish", async () => {
         try {
-          console.log(`merged all the chunks ${userId}`, (Date.now() - tempTime) / 1000);
+          console.log(`merged all the chunks ${userId}-${name}`, (Date.now() - tempTime) / 1000);
           tempTime = Date.now();
       
-          /* ----------------------------------------------------------
-             5️⃣ Upload merged file to Supabase
-          ---------------------------------------------------------- */
+            // Upload merged file to Supabase
           const mergedBuffer = fs.readFileSync(outputPath);
       
           const { error: uploadError } = await supabase.storage
@@ -258,25 +194,21 @@ protectedRoutes.post('/uploadChunk', express.raw({ type: "video/webm", limit: "1
       
           if (uploadError) throw uploadError;
       
-          console.log(`uploaded merged file ${userId}`, (Date.now() - tempTime) / 1000);
+          console.log(`uploaded merged file ${userId}-${name}`, (Date.now() - tempTime) / 1000);
           tempTime = Date.now();
       
-          /* ----------------------------------------------------------
-             6️⃣ Get public URL + save to Mongo
-          ---------------------------------------------------------- */
+          // Get public URL + save to Mongo
           const { data: publicUrlData } = supabase.storage
             .from(BUCKET)
             .getPublicUrl(`${mergedFolderPath}final_merged.webm`,{download:`${req.userData.name}_${attempt}.webm`});
       
           await saveRecordingUrl(meetingId, userId, publicUrlData.publicUrl);
       
-          /* ----------------------------------------------------------
-             7️⃣ Cleanup local directory
-          ---------------------------------------------------------- */
+          // Cleanup local directory
           fs.rmSync(baseDir, { recursive: true, force: true });
       
-          console.log(`✅ Merge complete ${userId}→`, publicUrlData.publicUrl);
-          console.log(`Total time taken ${userId}`, (Date.now() - startTime) / 1000);
+          console.log(` Merge complete ${userId}-${name}→`, publicUrlData.publicUrl);
+          console.log(`Total time taken ${userId}-${name}`, (Date.now() - startTime) / 1000);
       
           return res.json({
             msg: "Merge complete",
@@ -284,7 +216,7 @@ protectedRoutes.post('/uploadChunk', express.raw({ type: "video/webm", limit: "1
           });
       
         } catch (err) {
-          console.error("❌ Error after writeStream finished:", err);
+          console.error(" Error after writeStream finished:", err);
           return res.status(500).json({
             msg: "Error after merging file",
             error: err.message,
@@ -326,18 +258,13 @@ protectedRoutes.post('/getRecordings', async (req, res) => {
   }
 
   try {
-    // 1️⃣ Get meeting description
     const meeting = await meetingModel.findById(meetingId).select('description');
     if (!meeting) {
       return res.status(404).json({ msg: "Meeting not found" });
     }
 
-    // 2️⃣ Get all recordings linked to this meeting
     const recordings = await recordingModel.find({ meeting: meetingId }).select('urls user').populate('user', 'name');
 
-    // console.log('unformatted recordings',recordings)
-
-    // 3️⃣ Format the recordings
     const formattedRecordings = recordings.map((record) => ({
       user: record.user.name,
       urls: record.urls,
@@ -481,6 +408,24 @@ protectedRoutes.get('/fetchMeetings',async (req,res)=>{
   }
 })
 
+protectedRoutes.post('/addAttendedMeeting',async (req,res)=>{
+  try{
+    const meetingId = req.body.meetingId
+    const user_id = req.userData.id
+    await userModel.updateOne(
+      {_id:user_id,
+        meetingsCreated: { $ne: meetingId }
+      },
+      {$addToSet : {meetingsAttended : meetingId }}
+    )
+    res.json({msg : "added in meeting attended"})
+  }
+  catch(err){
+    res.status(500).json({'msg': 'unable to create meeting'})
+    console.log('error occured in creating meeting',err)
+  }
+})
+
 protectedRoutes.get('/logout', (req, res) => {
   res.clearCookie('token', { httpOnly: true, sameSite: 'none', secure: true, });
   res.send({ message: 'Logged out successfully' });
@@ -511,115 +456,3 @@ export function jwtAuth(req, res, next) {
       res.status(401).send("unauthorized")
   }
 }
-//------------------------------------------------------------------------
-//endpoitn for participant list
-
-// GET participants of a specific meeting - test
-publicRoutes.get('/participants/:meetingId', async (req, res) => {
-  const { meetingId } = req.params;
-
-  try {
-    const meeting = await meetingModel
-      .findOne({ id: meetingId })
-      .populate('participants');  // ⬅️ Important fix
-
-    if (!meeting) {
-      return res.status(404).json({ error: 'Meeting not found' });
-    }
-
-    res.json(meeting.participants); // now contains full participant objects
-  } catch (err) {
-    console.error('Error fetching participants:', err);
-    res.status(500).json({ error: 'Failed to fetch participants' });
-  }
-});
-
-
-publicRoutes.delete('/participants', async (req, res) => {
-  const { meetingId, peerId } = req.body;
-
-  if (!meetingId || !peerId) {
-    return res.status(400).json({ error: 'meetingId and peerId are required' });
-  }
-
-  try {
-    const participant = await participantModel.findOne({ peerId });
-    if (!participant) {
-      return res.status(404).json({ error: 'Participant not found' });
-    }
-
-    await meetingModel.findOneAndUpdate(
-      { id: meetingId },
-      { $pull: { participants: participant._id } }
-    );
-
-    // Optional: delete the participant document itself
-    await participantModel.deleteOne({ _id: participant._id });
-
-    res.json({ message: 'Participant removed successfully' });
-  } catch (err) {
-    console.error('Error removing participant:', err);
-    res.status(500).json({ error: 'Failed to remove participant' });
-  }
-});
-
-
-// DELETE all participants from a meeting
-publicRoutes.delete('/participants/all', async (req, res) => {
-  const { meetingId } = req.body;
-
-  if (!meetingId) {
-    return res.status(400).json({ error: 'meetingId is required' });
-  }
-
-  try {
-    const updatedMeeting = await meetingModel.findOneAndUpdate(
-      { id: meetingId },
-      { $set: { participants: [] } },
-      { new: true } // return the updated document
-    );
-
-    await participantModel.deleteMany({});
-
-
-    if (!updatedMeeting) {
-      return res.status(404).json({ error: 'Meeting not found' });
-    }
-
-    res.json({ message: 'All participants removed successfully', participants: updatedMeeting.participants });
-  } catch (err) {
-    console.error('Error removing all participants:', err);
-    res.status(500).json({ error: 'Failed to remove participants' });
-  }
-});
-
-
-  
-  // const sampleAdmin = {
-  //     name: "Admin",
-  //     email: "admin@email.com",
-  //     password: "12345",
-  //     meetings: [
-  //       {
-  //         id: "a3b2c1d4-e5f6-7890-abcd-1234567890ef",  // UUID
-  //         title: "Team Sync",
-  //         startTime: new Date("2025-08-25T10:00:00Z"),
-  //         endTime: new Date("2025-08-25T11:00:00Z"),
-  //         participants: [
-  //         ]
-  //       },
-  //     ]
-  //   };
-
-  // const sampleMeeting = {
-  //   id: '8a589c45-3244-4011-96cd-dc8e285f1546', 
-  //   title: 'Demo',
-  //   startTime: new Date('2025-08-27T09:00:00Z'),
-  //   endTime: new Date('2025-08-27T10:30:00Z'),
-  // }
-  // async function test(){
-  //     const res = new meetingModel(sampleMeeting).save()
-  //     console.log(res)
-  //  }
-   
-  //  test()

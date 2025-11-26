@@ -6,7 +6,7 @@ import { useSnackbar } from './SnackbarProvider';
 const MeetingIdDialog = () => {
     const {showMessage} = useSnackbar()
     const navigate = useNavigate()
-    const [meetingId, setMeetingId] = useState("68ca58c6fecf38cd467bb2b2")
+    const [meetingId, setMeetingId] = useState("")
     function join(){
         if(meetingId==""){
             showMessage('MeetingId can\'t be empty','error')

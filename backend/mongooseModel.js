@@ -24,7 +24,7 @@ const userSchema = new mongoose.Schema({
 const recordingSchema = new mongoose.Schema({
   meeting: { type: mongoose.Schema.Types.ObjectId, ref: 'Meeting', required: true },
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  // attempt: { type: Number, default: 1 },   
+  attempt: { type: Number, default: 1 },   
   urls: { type: [String], default: [] },   
   // finalized: { type: Boolean, default: false },
 })

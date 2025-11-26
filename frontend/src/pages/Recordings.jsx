@@ -7,8 +7,8 @@ const Recordings = () => {
   const { meetingId } = useParams();
   const [open, setOpen] = useState(false);
   const [videoUrl, setVideoUrl] = useState("");
-  const [recordings, setRecordings] = useState([]); // 🆕 state to hold recordings
-  const [loading, setLoading] = useState(true); // optional: loading state
+  const [recordings, setRecordings] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchRecordings();
@@ -28,36 +28,14 @@ const Recordings = () => {
       if (response.ok) {
         const data = await response.json();
         console.log('inside recordings', data);
-        setRecordings(data); 
-
-      //   let test = {
-      //     "description": "present",
-      //     "recordings": [
-      //         {
-      //             "user": "admin",
-      //             "urls": [
-      //                 "https://czvjzwyctafsahgrmzyy.supabase.co/storage/v1/object/public/clearPod/68ca58c6fecf38cd467bb2b2/68c7f986ef5bd0ef28ddcb7e/54/merged/final_merged.webm?download=aqwe.webm",
-      //                 "https://czvjzwyctafsahgrmzyy.supabase.co/storage/v1/object/public/clearPod/68ca58c6fecf38cd467bb2b2/68c7f986ef5bd0ef28ddcb7e/54/merged/final_merged.webm",
-      //                 "https://czvjzwyctafsahgrmzyy.supabase.co/storage/v1/object/public/clearPod/68ca58c6fecf38cd467bb2b2/68c7f986ef5bd0ef28ddcb7e/54/merged/final_merged.webm"
-      //             ]
-      //         },
-      //         {
-      //           "user": "user1",
-      //           "urls": [
-      //               "https://czvjzwyctafsahgrmzyy.supabase.co/storage/v1/object/public/clearPod/68ca58c6fecf38cd467bb2b2/68c7f986ef5bd0ef28ddcb7e/54/merged/final_merged.webm"
-      //           ]
-      //       }
-      //     ]
-      // }
-      //   setRecordings(test); 
-
+        setRecordings(data);
       } else {
         console.error('Failed to fetch recordings');
       }
     } catch (err) {
       console.error('Error in fetching recordings:', err);
     } finally {
-      setLoading(false); // done loading either way
+      setLoading(false);
     }
   }
 
@@ -66,21 +44,12 @@ const Recordings = () => {
     setOpen(true);
   };
 
-  const handleDownload = (url) => {
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', 'recording.mp4'); 
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
   return (
     <Box sx={{ p: 4, minHeight: '100vh', bgcolor: '#f4f6f8' }}>
       <Typography variant="h5" gutterBottom>
         Participants of Meeting: {recordings.description}
       </Typography>
-  
+
       <Paper sx={{ p: 3, borderRadius: 3 }}>
         {loading ? (
           <Typography>Loading recordings...</Typography>
@@ -93,7 +62,7 @@ const Recordings = () => {
                 <Typography variant="subtitle1" fontWeight="bold">
                   {rec.user || `Participant ${index + 1}`}
                 </Typography>
-  
+
                 {rec.urls && rec.urls.length > 0 ? (
                   <Stack spacing={1} sx={{ pl: 2, mt: 1 }}>
                     {rec.urls.map((url, urlIndex) => (
@@ -128,33 +97,37 @@ const Recordings = () => {
           </Stack>
         )}
       </Paper>
-  
-      <Dialog open={open} onClose={() => setOpen(false)} >
-      <Box
-      sx={{
-        // flexGrow: 1,
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-          borderRadius: 8,
-        // overflow: 'hidden',
-      }}
-    >
-      <video
-        src={videoUrl}
-        controls
-        style={{
-          maxHeight: '70vh',     
-          width: 'auto',
-          height: 'auto',
-          borderRadius: 8,
-        }}
-      />
-    </Box>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            minHeight: '60vh',
+            p: 2,
+          }}
+        >
+          <video
+            src={videoUrl}
+            controls
+            style={{
+              maxHeight: '70vh',
+              maxWidth: '100%',
+              width: 'auto',
+              height: 'auto',
+              borderRadius: 8,
+            }}
+          />
+        </Box>
       </Dialog>
     </Box>
   );
-  
+
 };
 
 export default Recordings;

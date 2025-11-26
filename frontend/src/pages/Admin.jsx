@@ -31,7 +31,6 @@ const Admin = () => {
   const navigate = useNavigate();
   const [tab, setTab] = useState(0);
   const [openDialog, setOpenDialog] = useState(null);
-  // let now = dayjs('2025-09-12T11:26:00.000+00:00');
   let now = dayjs();
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(now.format("YYYY-MM-DD"));

@@ -9,12 +9,12 @@ const API={
     FETCH_RECORDINGS :`${BACKEND_URL}/getRecordings`,
     CREATE_MEETING:`${BACKEND_URL}/createMeeting`,
     DELETE_MEETING:`${BACKEND_URL}/deleteMeeting`,
+    ADD_ATTENDED_MEETING:`${BACKEND_URL}/addAttendedMeeting`,
     DELETE_PARTICIPANT : `${BACKEND_URL}/removeParticipant`,
     LOGOUT : `${BACKEND_URL}/logout`,
     SIGN_IN : `${BACKEND_URL}/signin`,
     SIGN_UP : `${BACKEND_URL}/signup`,
     UPLOAD_CHUNKS : `${BACKEND_URL}/uploadChunk`
-    // UPLOAD_CHUNKS : `${BACKEND_URL}/invalid`
 }
 
 export default API

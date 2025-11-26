@@ -14,16 +14,12 @@ import Tooltip from '@mui/material/Tooltip';
 import AdminPanelSettingsSharpIcon from '@mui/icons-material/AdminPanelSettingsSharp';
 import {disconnectSocket} from '../../utils/socket'
 
-export default function NavBar({setOpen,setIsDeleteMode,isDeleteMode}) {
+export default function NavBar() {
   
   const {userInfo} = useContext(UserContext)
   const navigate = useNavigate()
   const path=useLocation()
   
-  const handleClickOpen = () => {
-    setOpen(true);
-  };
-
   function isHomePage(){
     return path.pathname=='/'
   }

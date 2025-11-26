@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import Stack from '@mui/material/Stack';
 import {
-  Dialog, DialogTitle, DialogContent, DialogActions,
-  Button, TextField, Select, MenuItem, FormControl, InputLabel, IconButton
+  Dialog, DialogTitle, DialogContent,
+  Button, Select, MenuItem, FormControl, InputLabel, IconButton
 } from "@mui/material";
 import { Mic, MicOff, Videocam, VideocamOff } from "@mui/icons-material";
 import { useSnackbar } from './SnackbarProvider';
 import { useNavigate } from "react-router-dom";
-//todo:meetingid is valid/not
 
 export default function PreJoinDialog({ open, setJoinConfig, setShowPreview }) {
   const navigate = useNavigate()
@@ -18,7 +17,7 @@ export default function PreJoinDialog({ open, setJoinConfig, setShowPreview }) {
   const [selectedMic, setSelectedMic] = useState("");
   const [micOn, setMicOn] = useState(false);
   const [camOn, setCamOn] = useState(true);
-  const [ isReady, setIsReady] = useState(false)
+  const [isReady, setIsReady] = useState(false)
   const videoRef = useRef(null);
   const streamRef = useRef(null)
   const { showMessage } = useSnackbar()
@@ -32,21 +31,20 @@ export default function PreJoinDialog({ open, setJoinConfig, setShowPreview }) {
           return navigator.mediaDevices.enumerateDevices();
         })
         .then((devices) => {
-          console.log('devices',devices)
+          console.log('devices', devices)
           setAudioDevices(devices.filter((d) => d.kind === "audioinput" && filterDeviceAndCommunicationFromDevices(d)));
           setVideoDevices(devices.filter((d) => d.kind === "videoinput" && filterDeviceAndCommunicationFromDevices(d)));
           setIsReady(true)
-          showMessage('Enter your name')
         })
         .catch((err) => {
-          showMessage('Unable to access your camera or microphone. Please ensure you’ve granted permissions in your browser settings, and that no other application is currently using them.','error',{ vertical: 'top', horizontal: 'center' },4000)
+          showMessage('Unable to access your camera or microphone. Please ensure you’ve granted permissions in your browser settings, and that no other application is currently using them.', 'error', { vertical: 'top', horizontal: 'center' }, 4000)
           console.error("Error getting media devices:", err);
         })
     }
   }, []);
 
-  function filterDeviceAndCommunicationFromDevices(d){
-    return d.deviceId !== 'default' && d.deviceId !=='communications'
+  function filterDeviceAndCommunicationFromDevices(d) {
+    return d.deviceId !== 'default' && d.deviceId !== 'communications'
   }
 
   useEffect(() => {
@@ -61,50 +59,48 @@ export default function PreJoinDialog({ open, setJoinConfig, setShowPreview }) {
     }
   }, [videoDevices])
 
-  function stopCurrentStream(){
+  function stopCurrentStream() {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
       streamRef.current = null;
     }
   }
 
-  useEffect(()=>{
-    if(streamRef.current == null) return 
-    const videoTrack = streamRef.current.getVideoTracks()[0];
-    console.log('video tracks',videoTrack)
-    videoTrack.applyConstraints({
-      deviceId: { ideal: selectedCam } 
-    }).then(() => {
-      console.log('Camera switched successfully');
-    }).catch(err => console.error('Error switching camera:', err))
-  },[selectedCam])
+  useEffect(() => {
+    if (!selectedCam && !selectedMic) return;
 
-  useEffect(()=>{
-    if(streamRef.current == null) return 
-    const audioTrack = streamRef.current.getAudioTracks()[0];
-    audioTrack.applyConstraints({
-      deviceId: { ideal: selectedMic } 
-    }).then(() => {
-      console.log('Mic switched successfully');
-    }).catch(err => console.error('Error switching Mic:', err))
-  },[selectedMic])
+    stopCurrentStream()
 
-  useEffect(()=>{
+    navigator.mediaDevices.getUserMedia({
+      video: selectedCam ? { deviceId: { exact: selectedCam } } : false,
+      audio: selectedMic ? { deviceId: { exact: selectedMic } } : false,
+    })
+      .then(stream => {
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      })
+      .catch(err => console.error('Error updating media stream:', err));
+  }, [selectedCam, selectedMic]);
+
+
+  useEffect(() => {
     if (streamRef.current) {
       streamRef.current.getVideoTracks()[0].enabled = camOn
     }
-  },[camOn])
+  }, [camOn])
 
-  function disableJoinButton(){
-    return name=='' || !isReady
+  function disableJoinButton() {
+    return name == '' || !isReady
   }
 
-  function joinMeeting(){
-    setJoinConfig({ micOn, camOn ,selectedMic, selectedCam ,localStream:streamRef.current})
+  function joinMeeting() {
+    setJoinConfig({ micOn, camOn, selectedMic, selectedCam, localStream: streamRef.current })
     setShowPreview(prev => !prev)
   }
 
-  function handleCancel(){
+  function handleCancel() {
     stopCurrentStream()
     navigate('/')
   }
@@ -115,7 +111,7 @@ export default function PreJoinDialog({ open, setJoinConfig, setShowPreview }) {
       <DialogTitle>Preview</DialogTitle>
       <DialogContent>
         <Stack direction='row' spacing={5} justifyContent={"space-around"}>
-            <video ref={videoRef} autoPlay muted style={{ width: "300px", height: '200px', borderRadius: 8, border: '1px solid black', objectFit: 'cover' }} /> 
+          <video ref={videoRef} autoPlay muted style={{ width: "300px", height: '200px', borderRadius: 8, border: '1px solid black', objectFit: 'cover' }} />
           <Stack>
 
             <FormControl fullWidth margin="normal" sx={{ padding: '5px 0px', width: '400px' }} >

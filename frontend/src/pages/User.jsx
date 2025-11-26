@@ -1,4 +1,4 @@
-import React, { useState,useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Box,
   Typography,
@@ -7,21 +7,21 @@ import {
   Stack,
   Card,
   CardContent,
-  CardActions,
   Dialog,
 } from "@mui/material";
-import { useNavigate } from "react-router-dom";
 import MeetingIdDialog from "../components/MeetingIdDialog";
 import { useSnackbar } from "../components/SnackbarProvider";
 import API from "../../apiConfig";
 import Divider from '@mui/material/Divider';
+import dayjs from 'dayjs';
+import { useNavigate } from "react-router-dom";
 
 const User = () => {
   const navigate = useNavigate();
   const [openDialog, setOpenDialog] = useState(false);
   const [meetings, setMeetings] = useState([])
-    const { showMessage } = useSnackbar()
-  
+  const { showMessage } = useSnackbar()
+
   useEffect(() => {
     fetchMeeting()
   }, [])
@@ -50,11 +50,6 @@ const User = () => {
     }
   }
 
-  const pastMeetings = [
-    { id: "p1", description: "Weekly Sync", date: "2025-08-25", time: "11:00 AM" },
-    { id: "p2", description: "Project Kickoff", date: "2025-08-20", time: "3:00 PM" },
-  ];
-
   const handleOpenDialog = () => setOpenDialog(true);
   const handleCloseDialog = () => setOpenDialog(false);
 
@@ -65,7 +60,7 @@ const User = () => {
           <Typography variant="h6" align="center" gutterBottom>
             Past Meetings
           </Typography>
-          <Divider/>
+          <Divider />
           <Stack spacing={2} sx={{ mt: 3 }}>
             {meetings.length == 0 ?
               <Typography sx={{ textAlign: 'center' }}>
@@ -90,6 +85,9 @@ const User = () => {
           <Stack spacing={2}>
             <Button variant="contained" onClick={handleOpenDialog}>
               Join Meeting
+            </Button>
+            <Button variant="contained" onClick={() => navigate('/dataSync')}>
+              Recording Sync
             </Button>
           </Stack>
         </Paper>

@@ -6,7 +6,7 @@ const InvalidMeetingPage = () => {
   const navigate = useNavigate();
 
   const handleGoHome = () => {
-    navigate('/');  // Replace with your actual home route if different
+    navigate('/'); 
   };
 
   return (
